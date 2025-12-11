@@ -1,4 +1,5 @@
 local CoreGui = game:GetService("CoreGui")
+local TweenService = game:GetService("TweenService")
 
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "Lucide-Icon"
@@ -14,7 +15,6 @@ local function DeepSetZIndex(obj, index)
         DeepSetZIndex(child, index)
     end
 end
-
 DeepSetZIndex(ScreenGui, 1)
 
 local Lucide = Instance.new("Frame")
@@ -26,8 +26,7 @@ Lucide.Name = "Lucide"
 Lucide.Parent = ScreenGui
 Lucide.Active = true
 Lucide.Draggable = true
-local LucideCorner = Instance.new("UICorner", Lucide)
-LucideCorner.CornerRadius = UDim.new(0, 15)
+Instance.new("UICorner", Lucide).CornerRadius = UDim.new(0, 15)
 local UIStroke = Instance.new("UIStroke", Lucide)
 UIStroke.Thickness = 2
 UIStroke.Color = Color3.fromRGB(52, 52, 52)
@@ -42,8 +41,7 @@ Open.Visible = false
 Open.Active = true
 Open.Draggable = true
 Open.Parent = ScreenGui
-local OpenCorner = Instance.new("UICorner", Open)
-OpenCorner.CornerRadius = UDim.new(1, 0)
+Instance.new("UICorner", Open).CornerRadius = UDim.new(1, 0)
 
 local TopBar = Instance.new("Frame")
 TopBar.BorderSizePixel = 0
@@ -66,7 +64,6 @@ RemoveBtn.MouseButton1Click:Connect(function() ScreenGui:Destroy() end)
 local Close = Instance.new("ImageButton")
 Close.BorderSizePixel = 0
 Close.BackgroundTransparency = 1
-Close.BackgroundColor3 = Color3.fromRGB(64, 64, 64)
 Close.Image = "rbxassetid://118026365011536"
 Close.Size = UDim2.new(0, 26, 0, 26)
 Close.Name = "Close"
@@ -1917,11 +1914,7 @@ refreshCanvas()
 local function UpdateSearch(query)
 	query = (query or ""):lower()
 	for _,v in ipairs(IconHolders) do
-		if v.Data.Name:lower():find(query) then
-			v.Holder.Visible = true
-		else
-			v.Holder.Visible = false
-		end
+		v.Holder.Visible = v.Data.Name:lower():find(query) and true or false
 	end
 end
 SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
@@ -1940,56 +1933,29 @@ CopyName.MouseButton1Click:Connect(function()
 	end
 end)
 
-local TweenService = game:GetService("TweenService")
+-- Tween info
 local tweenInfo = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local OriginalSize = Lucide.Size
+local OriginalPosition = Lucide.Position
 
-local OriginalSizes = {}
-local OriginalPositions = {}
-
-local function SaveOriginalData(parent)
-	for _,v in ipairs(parent:GetDescendants()) do
-		if v:IsA("GuiObject") then
-			OriginalSizes[v] = v.Size
-			OriginalPositions[v] = v.Position
-		end
-	end
-	OriginalSizes[Lucide] = Lucide.Size
-	OriginalPositions[Lucide] = Lucide.Position
+-- Close/Open tween (tối ưu, không lag)
+local function CloseGUI()
+	TweenService:Create(Lucide, tweenInfo, {Size = UDim2.new(0,0,0,0)}):Play()
+	task.delay(0.12, function()
+		Lucide.Visible = false
+		Open.Visible = true
+	end)
 end
 
-SaveOriginalData(Lucide)
-
-local function TweenAll(target)
-	local targetPos = UDim2.new(0, Open.Position.X.Offset + 26, 0, Open.Position.Y.Offset + 26)
-	for obj,_ in pairs(OriginalSizes) do
-		if obj and obj.Parent then
-			local sizeGoal = {}
-			sizeGoal.Size = (target == "open") and OriginalSizes[obj] or UDim2.new(0,0,0,0)
-			TweenService:Create(obj, tweenInfo, sizeGoal):Play()
-			local posGoal = {}
-			posGoal.Position = (target == "open") and OriginalPositions[obj] or targetPos
-			TweenService:Create(obj, tweenInfo, posGoal):Play()
-		end
-	end
-end
-
-Close.MouseButton1Click:Connect(function()
-	TweenAll("close")
-	task.wait(0.12)
-	Lucide.Visible = false
-	Open.Visible = true
-end)
-
-Open.MouseButton1Click:Connect(function()
+local function OpenGUI()
+	Lucide.Size = UDim2.new(0,0,0,0)
+	Lucide.Position = OriginalPosition
 	Lucide.Visible = true
-	local targetPos = UDim2.new(0, Open.Position.X.Offset + 26, 0, Open.Position.Y.Offset + 26)
-	for obj,_ in pairs(OriginalSizes) do
-		if obj and obj.Parent then
-			obj.Size = UDim2.new(0,0,0,0)
-			obj.Position = targetPos
-		end
-	end
-	TweenAll("open")
-	task.wait(0.12)
-	Open.Visible = false
-end)
+	TweenService:Create(Lucide, tweenInfo, {Size = OriginalSize}):Play()
+	task.delay(0.12, function()
+		Open.Visible = false
+	end)
+end
+
+Close.MouseButton1Click:Connect(CloseGUI)
+Open.MouseButton1Click:Connect(OpenGUI)
